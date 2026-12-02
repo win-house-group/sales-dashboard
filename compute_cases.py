@@ -143,8 +143,17 @@ def _header_matches(header: str, alias: str) -> bool:
     return alias.startswith("月需求") and header.startswith("月需求")
 
 
+def _hidden_header(norm: str) -> bool:
+    return (
+        norm.startswith("中文簡稱")
+        or norm.startswith("customer(en")
+        or norm.startswith("競爭對手")
+        or norm.startswith("單位用量")
+    )
+
+
 def _match_headers(names) -> dict[str, str]:
-    available = [(_norm_header(name), name) for name in names]
+    available = [(_norm_header(name), name) for name in names if not _hidden_header(_norm_header(name))]
     found = {}
     for field, aliases in EXTRA_FIELDS.items():
         keys = [_norm_header(alias) for alias in aliases]

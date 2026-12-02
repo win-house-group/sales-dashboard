@@ -46,6 +46,22 @@ python3 publish.py --rotate person@tdk-winhouse.com.tw
 
 新碼會印在終端機，並寫回 `users.json`。
 
+## 每週更新
+
+1. 把本週 Salesforce 報表存成 CSV，用 `ingest_report.py` 併進資料庫。訂閱的「目前及上月」增量用 `--merge`（只更新這次出現的案件，其餘沿用最新快照）。完整匯出則不要加 `--merge`。
+
+```bash
+python3 t8/ingest_report.py ./report.csv --date YYYY-MM-DD --merge
+```
+
+2. 再用同一組通行碼發布。`publish.py` 以資料庫裡日期最新的那份快照為本期，不要重新產生通行碼。
+
+```bash
+python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --csv ./opportunities-YYYY-MM-DD-full.csv --out site
+```
+
+展開面板不顯示中文簡稱、Customer(En.)、競爭對手品牌、單位用量。
+
 ## 每週發布
 
 `weekly_update.py` 寫完 SQLite 之後，在同一台機器：
@@ -56,7 +72,7 @@ python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --out site
 
 `users.json` 和 `salesforce.db` 不要提交。通行碼沿用已經發給每個人的那一組，不要重新產生。
 
-若匯出的 CSV（或寫進 `cases` 表的同名欄）帶了展開面板要用的欄位，`--csv` 或 SQLite 裡有的欄會寫進案件，沒有的欄在畫面上顯示「—」。認這些表頭，也認 SQLite `case_details` 的同名欄（`progress` 即 `進展`）：`描述` / `Description` / `進展`、`聯絡人`、`機種名稱` / `Model Name`、`終端客戶` / `End Customer`、`種類`、`ODM/OEM`、`需求特定值`、`應用產品` / `Application`、`IC品牌/料號`、`EVT Date`、`DVT Date`、`PVT Date`、`MP Date`、`產品料號備註`、`Close理由`、`本案幣別`、`數量單位`、`月需求 (K set/Month)`、`Project Type`、`主要購買品牌/供應商`。`客戶`、`案件名稱`、`階段`、`下次追蹤日期提醒`、`Sales`、`建立日期`、`上次修改日期` 本來就有。展開時只列出有值的欄，`進展` 保留換行。
+若匯出的 CSV（或寫進 `cases` 表的同名欄）帶了展開面板要用的欄位，`--csv` 或 SQLite 裡有的欄會寫進案件，沒有值的欄不列出。認這些表頭，也認 SQLite `case_details` 的同名欄（`progress` 即 `進展`）：`描述` / `Description` / `進展`、`聯絡人`、`機種名稱` / `Model Name`、`終端客戶` / `End Customer`、`種類`、`ODM/OEM`、`需求特定值`、`應用產品` / `Application`、`IC品牌/料號`、`EVT Date`、`DVT Date`、`PVT Date`、`MP Date`、`產品料號備註`、`Close理由`、`本案幣別`、`數量單位`、`月需求 (K set/Month)`、`Project Type`、`主要購買品牌/供應商`。`客戶`、`案件名稱`、`階段`、`下次追蹤日期提醒`、`Sales`、`建立日期`、`上次修改日期` 本來就有。展開時只列出有值的欄，`進展` 保留換行。
 
 ```bash
 python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --csv ./opportunities-YYYY-MM-DD.csv --out site
