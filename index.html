@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文浩實業｜案件趨勢</title>
+  <link rel="icon" href="brand/Win-House-Logo-red.png">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="brand/Win-House-Tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="login">
+    <form id="login-form" class="wh-card login">
+      <img src="brand/Win-House-Group-bk.png" alt="Win-House Group" width="233" height="40">
+      <p class="wh-kicker">Internal</p>
+      <h1 class="wh-title">案件儀表板</h1>
+      <p class="muted">用公司信箱和個人通行碼登入。只看得到自己權限內的案件。</p>
+      <label>公司信箱<input name="email" type="email" autocomplete="username" required placeholder="name@tdk-winhouse.com.tw"></label>
+      <label>通行碼<input name="code" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input name="remember" type="checkbox"> 在這台裝置記住我，以後不用重輸通行碼</label>
+      <p id="login-error" class="err"></p>
+      <button id="login-submit" class="btn btn-dark" type="submit">登入</button>
+    </form>
+  </div>
+  <div id="app" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
