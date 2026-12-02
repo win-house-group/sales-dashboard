@@ -58,10 +58,16 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .case-name { background: transparent; border: 0; padding: 0; color: #1A1A1A; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
 .case-name:hover { text-decoration: underline; }
 .detail-panel { background: #FAFAFA; border-radius: 12px; padding: 8px; }
-.spec { width: 100%; border-collapse: collapse; font-size: 16px; }
-.spec th, .spec td { border: 1px solid #E5E5E5; padding: 6px 8px; text-align: left; vertical-align: top; font-size: 16px; font-weight: 500; }
-.spec th { width: 11rem; color: #737373; background: #fff; white-space: nowrap; font-weight: 600; }
-.spec td.wrap { white-space: pre-wrap; }
+.spec { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; }
+.spec > div { display: grid; grid-template-columns: 11rem 1fr; border-bottom: 1px solid #E5E5E5; }
+.spec dt, .spec dd { margin: 0; padding: 6px 8px; font-size: 16px; }
+.spec dt { color: #737373; font-weight: 600; background: #fff; }
+.spec dd { font-weight: 500; }
+.spec .progress-row { grid-column: 1 / -1; background: #fff; }
+.spec .progress { white-space: pre-wrap; font-size: 16px; line-height: 1.65; font-weight: 500; }
+.timeline { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.timeline li { display: flex; gap: 12px; font-size: 16px; }
+.timeline time { color: #737373; min-width: 7rem; }
 .mini { background: #FAFAFA; border: 1px solid #ECECEA; border-radius: 16px; padding: 12px; }
 .mini b { display: block; font-size: 28px; letter-spacing: -.02em; }
 .mini span { font-size: 16px; font-weight: 600; }
@@ -69,8 +75,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 48px; display: grid
 .pager { margin-top: 8px; font-size: 16px; }
 @media (max-width: 800px) {
   .pair, .three { grid-template-columns: 1fr; }
-  .spec, .spec tbody, .spec tr, .spec th, .spec td { display: block; width: auto; }
-  .spec tr { margin-bottom: 8px; }
+  .spec { grid-template-columns: 1fr; }
   .expand { margin-left: 0; }
   .top { align-items: flex-start; }
 }

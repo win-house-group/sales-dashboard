@@ -261,7 +261,7 @@ function caseBlock(metric, rows, empty, open) {
   return `<section class="wh-card"><div class="row-between"><h2 class="wh-title">${esc(metric.t)} <span class="en">${esc(metric.en)}</span></h2><span class="count">${ordered.length} 筆</span></div>${body}</section>`;
 }
 
-const DETAIL_LEFT = [
+const DETAIL_FIELDS = [
   ["客戶", (row) => row.customer],
   ["聯絡人", (row) => row.contact],
   ["案件名稱", (row) => row.name],
@@ -276,8 +276,6 @@ const DETAIL_LEFT = [
   ["DVT Date", (row) => row.dvtDate],
   ["PVT Date", (row) => row.pvtDate],
   ["MP Date", (row) => row.mpDate],
-];
-const DETAIL_RIGHT = [
   ["進展", (row) => row.progress, true],
   ["產品料號備註", (row) => row.partNote],
   ["階段", (row) => row.stage],
@@ -289,18 +287,21 @@ const DETAIL_RIGHT = [
   ["Project Type", (row) => row.projectType],
   ["Sales", (row) => row.owner],
   ["主要購買品牌/供應商", (row) => row.mainBrand],
+  ["建立日期", (row) => (row.createdDay ? fmtDay(row.createdDay) : "")],
+  ["上次修改日期", (row) => (row.modifiedDay ? fmtDay(row.modifiedDay) : "")],
 ];
 
 function detail(row) {
-  const cell = (spec) => {
-    if (!spec) return `<th></th><td></td>`;
-    const [label, read, wrap] = spec;
-    const text = String(read(row) || "").trim();
-    return `<th>${esc(label)}</th><td class="${wrap ? "wrap" : ""}">${text ? esc(text) : "—"}</td>`;
-  };
-  const n = Math.max(DETAIL_LEFT.length, DETAIL_RIGHT.length);
-  const body = Array.from({ length: n }, (_, i) => `<tr>${cell(DETAIL_LEFT[i])}${cell(DETAIL_RIGHT[i])}</tr>`).join("");
-  return `<div class="detail-panel"><table class="spec">${body}</table></div>`;
+  const fields = DETAIL_FIELDS.flatMap(([label, read, prominent]) => {
+    const text = String(read(row) || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+    if (!text) return [];
+    return `<div class="${prominent ? "progress-row" : ""}"><dt>${esc(label)}</dt><dd class="${prominent ? "progress" : ""}">${esc(text)}</dd></div>`;
+  }).join("");
+  const history = Array.isArray(row.stageHistory) ? row.stageHistory : [];
+  const timeline = history.length
+    ? `<ol class="timeline">${history.map((item) => `<li><time>${fmtDay(item.date)}</time><span>${esc(item.stage || "—")}</span></li>`).join("")}</ol>`
+    : "";
+  return `<div class="detail-panel"><dl class="spec">${fields}</dl>${timeline}</div>`;
 }
 
 function alertBlock(rows, s) {

@@ -79,7 +79,7 @@ EXTRA_FIELDS = {
     "closeReason": ["Close理由", "Close Reason", "close_reason"],
     "currency": ["本案幣別", "本案币别"],
     "qtyUnit": ["數量單位", "数量单位"],
-    "monthlyDemand": ["月需求 (K set/Month)", "月需求", "Monthly Demand"],
+    "monthlyDemand": ["月需求 (K set/Month)", "月需求（K set / Month)", "月需求", "Monthly Demand"],
     "projectType": ["Project Type", "project_type"],
     "mainBrand": ["主要購買品牌/供應商", "主要购买品牌/供应商"],
 }
@@ -131,13 +131,16 @@ def _is_salesforce(conn: sqlite3.Connection) -> bool:
 
 
 def _norm_header(name: str) -> str:
-    return re.sub(r"\s+", " ", str(name or "").strip()).casefold()
+    text = re.sub(r"\s+", " ", str(name or "").strip()).casefold()
+    return text.replace("（", "(").replace("）", ")")
 
 
 def _header_matches(header: str, alias: str) -> bool:
     if header == alias:
         return True
-    return header.startswith(alias + " ") or header.startswith(alias + "(")
+    if header.startswith(alias + " ") or header.startswith(alias + "("):
+        return True
+    return alias.startswith("月需求") and header.startswith("月需求")
 
 
 def _match_headers(names) -> dict[str, str]:
@@ -155,6 +158,52 @@ def _match_headers(names) -> dict[str, str]:
 def _column_map(conn: sqlite3.Connection) -> dict[str, str]:
     cols = [row[1] for row in conn.execute("PRAGMA table_info(cases)")]
     return _match_headers(cols)
+
+
+DETAIL_DB = {
+    "contact": "contact",
+    "model_name": "modelName",
+    "end_customer": "endCustomer",
+    "genre": "kind",
+    "odm_oem": "odmOem",
+    "demand_value": "requirement",
+    "application": "application",
+    "ic_chip": "icPart",
+    "evt_date": "evtDate",
+    "dvt_date": "dvtDate",
+    "pvt_date": "pvtDate",
+    "mp_date": "mpDate",
+    "progress": "progress",
+    "material_note": "partNote",
+    "close_reason": "closeReason",
+    "currency": "currency",
+    "qty_unit": "qtyUnit",
+    "monthly_demand_k": "monthlyDemand",
+    "project_type": "projectType",
+    "competitor_suppliers": "mainBrand",
+}
+
+
+def _load_case_details(conn: sqlite3.Connection, snapshot_id: int) -> dict[str, dict]:
+    names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "case_details" not in names:
+        return {}
+    present = {row[1] for row in conn.execute("PRAGMA table_info(case_details)")}
+    mapping = {src: dst for src, dst in DETAIL_DB.items() if src in present}
+    if not mapping:
+        return {}
+    selected = list(mapping)
+    sql = "SELECT case_key, " + ", ".join(quote(column) for column in selected) + " FROM case_details WHERE snapshot_id=?"
+    found = {}
+    for record in conn.execute(sql, (snapshot_id,)):
+        fields = {}
+        for index, src in enumerate(selected):
+            text = str(record[index + 1] or "").strip()
+            if text:
+                fields[mapping[src]] = text
+        if fields:
+            found[record[0]] = fields
+    return found
 
 
 def _stage_history(conn: sqlite3.Connection) -> dict[str, list[dict]]:
@@ -365,6 +414,7 @@ def _snapshot_salesforce(conn: sqlite3.Connection) -> dict:
     extra_sql = "".join(f", {quote(column)}" for column in extra_cols.values())
     reps, leavers, leaver_unit, grades, grades_nk = _load_maps(conn)
     history = _stage_history(conn)
+    details = _load_case_details(conn, sid)
     rows = []
     sql = f"""SELECT case_key, sales, customer, title, stage, followup, created, last_modified{extra_sql}
               FROM cases WHERE snapshot_id=?"""
@@ -372,6 +422,9 @@ def _snapshot_salesforce(conn: sqlite3.Connection) -> dict:
         fields = {}
         for offset, field in enumerate(extra_cols):
             fields[field] = record[8 + offset]
+        for key, value in (details.get(record[0]) or {}).items():
+            if value and not str(fields.get(key) or "").strip():
+                fields[key] = value
         raw = {
             "case_key": record[0],
             "sales": record[1],

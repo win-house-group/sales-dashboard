@@ -90,6 +90,30 @@ class StageHistoryTest(unittest.TestCase):
         self.assertEqual(full["cases"][0]["endCustomer"], "某終端")
         self.assertEqual(full["cases"][0]["monthlyDemand"], "12")
 
+    def test_case_details_keeps_progress_line_breaks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sf.db"
+            build_db(path, False)
+            conn = sqlite3.connect(path)
+            conn.execute(
+                """CREATE TABLE case_details(
+                    snapshot_id INTEGER, case_key TEXT, contact TEXT, application TEXT, progress TEXT,
+                    monthly_demand_k TEXT
+                )"""
+            )
+            conn.execute(
+                "INSERT INTO case_details VALUES(2, ?, '', '電源', ?, '3')",
+                (CASE_KEY, "第一行\r\n第二行"),
+            )
+            conn.commit()
+            conn.close()
+            full = compute_cases.snapshot_from_sqlite(path)
+        case = full["cases"][0]
+        self.assertEqual(case["progress"], "第一行\r\n第二行")
+        self.assertEqual(case["application"], "電源")
+        self.assertEqual(case["monthlyDemand"], "3")
+        self.assertNotIn("contact", case)
+
     def test_single_snapshot_has_no_invented_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sf.db"
