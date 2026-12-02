@@ -56,13 +56,13 @@ python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --out site
 
 `users.json` 和 `salesforce.db` 不要提交。通行碼沿用已經發給每個人的那一組，不要重新產生。
 
-若匯出的 CSV 有 `描述` 或 `Description` 欄，把它帶上，內容會寫進案件的 `progress`（多行文字）。沒有這個欄就略過，不影響其他數字：
+若匯出的 CSV（或寫進 `cases` 表的同名欄）帶了展開面板要用的欄位，`--csv` 或 SQLite 裡有的欄會寫進案件，沒有的欄在畫面上顯示「—」。認這些表頭：`描述` / `Description` / `進展`、`聯絡人`、`機種名稱` / `Model Name`、`終端客戶` / `End Customer`、`種類`、`ODM/OEM`、`需求特定值`、`應用產品` / `Application`、`IC品牌/料號`、`EVT Date`、`DVT Date`、`PVT Date`、`MP Date`、`產品料號備註`、`Close理由`、`本案幣別`、`數量單位`、`月需求 (K set/Month)`、`Project Type`、`主要購買品牌/供應商`。`客戶`、`案件名稱`、`階段`、`下次追蹤日期提醒`、`Sales` 本來就有。
 
 ```bash
 python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --csv ./opportunities-YYYY-MM-DD.csv --out site
 ```
 
-`stageHistory` 由資料庫裡每週快照的階段差異組成（`snapshots` / `cases`，以及 `case_changes` 裡 kind 為 stage 或 closed 的列）。只有一份快照、又沒有描述時，展開案件會顯示「尚無進展紀錄」。
+`stageHistory` 仍由每週快照的階段差異組成（`snapshots` / `cases`，以及 `case_changes` 裡 kind 為 stage 或 closed 的列），供之後使用。展開面板只顯示上面那些欄位。
 
 這會：
 

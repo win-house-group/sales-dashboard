@@ -66,6 +66,30 @@ class StageHistoryTest(unittest.TestCase):
             compute_cases.attach_progress_csv(full, csv_path)
         self.assertEqual(full["cases"][0]["progress"], "電話會議")
 
+    def test_optional_panel_columns_from_sqlite_and_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sf.db"
+            csv_path = Path(tmp) / "opportunities.csv"
+            build_db(path, False)
+            conn = sqlite3.connect(path)
+            conn.execute('ALTER TABLE cases ADD COLUMN "聯絡人" TEXT')
+            conn.execute('ALTER TABLE cases ADD COLUMN "Model Name" TEXT')
+            conn.execute('UPDATE cases SET "聯絡人"=?, "Model Name"=? WHERE snapshot_id=2', ("王小姐", "WH-100"))
+            conn.commit()
+            conn.close()
+            full = compute_cases.snapshot_from_sqlite(path)
+            case = full["cases"][0]
+            self.assertEqual(case["contact"], "王小姐")
+            self.assertEqual(case["modelName"], "WH-100")
+            self.assertNotIn("endCustomer", case)
+            csv_path.write_text(
+                "客戶,案件名稱,建立日期,終端客戶 End Customer,月需求 (K set/Month)\n甲客戶,案件甲,2026/11/01,某終端,12\n",
+                encoding="utf-8",
+            )
+            compute_cases.attach_progress_csv(full, csv_path)
+        self.assertEqual(full["cases"][0]["endCustomer"], "某終端")
+        self.assertEqual(full["cases"][0]["monthlyDemand"], "12")
+
     def test_single_snapshot_has_no_invented_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sf.db"

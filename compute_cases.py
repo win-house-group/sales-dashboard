@@ -58,7 +58,31 @@ def quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-PROGRESS_ALIASES = ("描述", "description", "progress")
+# Optional Salesforce columns. The current snapshot does not have most of these;
+# weekly CSVs and the cases table may add them later. Matching ignores case and
+# extra whitespace. Empty values stay blank and the dashboard shows 「—」.
+EXTRA_FIELDS = {
+    "progress": ["進展", "描述", "Description", "description", "progress"],
+    "contact": ["聯絡人", "联系人", "Contact", "contact"],
+    "modelName": ["機種名稱", "机种名称", "Model Name", "model_name", "model"],
+    "endCustomer": ["終端客戶", "终端客户", "End Customer", "end_customer"],
+    "kind": ["種類", "种类"],
+    "odmOem": ["ODM/OEM", "odm_oem"],
+    "requirement": ["需求特定值"],
+    "application": ["應用產品", "应用产品", "Application", "application"],
+    "icPart": ["IC品牌/料號", "IC品牌/料号"],
+    "evtDate": ["EVT Date", "evt_date", "EVT"],
+    "dvtDate": ["DVT Date", "dvt_date", "DVT"],
+    "pvtDate": ["PVT Date", "pvt_date", "PVT"],
+    "mpDate": ["MP Date", "mp_date", "MP"],
+    "partNote": ["產品料號備註", "产品料号备注"],
+    "closeReason": ["Close理由", "Close Reason", "close_reason"],
+    "currency": ["本案幣別", "本案币别"],
+    "qtyUnit": ["數量單位", "数量单位"],
+    "monthlyDemand": ["月需求 (K set/Month)", "月需求", "Monthly Demand"],
+    "projectType": ["Project Type", "project_type"],
+    "mainBrand": ["主要購買品牌/供應商", "主要购买品牌/供应商"],
+}
 LIXIA_NOTES = [
     (("任玫琼", "任玫瓊"), "任玫琼"),
     (("梁文超",), "梁文超"),
@@ -106,12 +130,31 @@ def _is_salesforce(conn: sqlite3.Connection) -> bool:
     return {"snapshots", "cases", "rep_map"}.issubset(names)
 
 
-def _progress_column(conn: sqlite3.Connection) -> str | None:
-    cols = {row[1].lower(): row[1] for row in conn.execute("PRAGMA table_info(cases)")}
-    for alias in PROGRESS_ALIASES:
-        if alias.lower() in cols:
-            return cols[alias.lower()]
-    return None
+def _norm_header(name: str) -> str:
+    return re.sub(r"\s+", " ", str(name or "").strip()).casefold()
+
+
+def _header_matches(header: str, alias: str) -> bool:
+    if header == alias:
+        return True
+    return header.startswith(alias + " ") or header.startswith(alias + "(")
+
+
+def _match_headers(names) -> dict[str, str]:
+    available = [(_norm_header(name), name) for name in names]
+    found = {}
+    for field, aliases in EXTRA_FIELDS.items():
+        keys = [_norm_header(alias) for alias in aliases]
+        for norm, original in available:
+            if any(_header_matches(norm, alias) for alias in keys):
+                found[field] = original
+                break
+    return found
+
+
+def _column_map(conn: sqlite3.Connection) -> dict[str, str]:
+    cols = [row[1] for row in conn.execute("PRAGMA table_info(cases)")]
+    return _match_headers(cols)
 
 
 def _stage_history(conn: sqlite3.Connection) -> dict[str, list[dict]]:
@@ -184,6 +227,7 @@ def _blank_case(raw, reps):
         "modified": parse_day(raw["modified"]),
         "follow": parse_day(raw["followup"]),
         "progress": str(raw.get("progress") or "").strip(),
+        "fields": {key: str(value or "").strip() for key, value in (raw.get("fields") or {}).items() if str(value or "").strip()},
     }
 
 
@@ -317,14 +361,17 @@ def _snapshot_salesforce(conn: sqlite3.Connection) -> dict:
     if not snap:
         raise SystemExit("snapshots 是空的。")
     sid, export_date, export_time = snap
-    progress_col = _progress_column(conn)
-    progress_sql = f", {quote(progress_col)}" if progress_col else ""
+    extra_cols = _column_map(conn)
+    extra_sql = "".join(f", {quote(column)}" for column in extra_cols.values())
     reps, leavers, leaver_unit, grades, grades_nk = _load_maps(conn)
     history = _stage_history(conn)
     rows = []
-    sql = f"""SELECT case_key, sales, customer, title, stage, followup, created, last_modified{progress_sql}
+    sql = f"""SELECT case_key, sales, customer, title, stage, followup, created, last_modified{extra_sql}
               FROM cases WHERE snapshot_id=?"""
     for record in conn.execute(sql, (sid,)):
+        fields = {}
+        for offset, field in enumerate(extra_cols):
+            fields[field] = record[8 + offset]
         raw = {
             "case_key": record[0],
             "sales": record[1],
@@ -334,7 +381,8 @@ def _snapshot_salesforce(conn: sqlite3.Connection) -> dict:
             "followup": record[5],
             "created": record[6],
             "modified": record[7],
-            "progress": record[8] if progress_col else "",
+            "progress": fields.get("progress") or "",
+            "fields": fields,
         }
         if not raw["title"] and not raw["customer"]:
             continue
@@ -457,6 +505,7 @@ def _snapshot_salesforce(conn: sqlite3.Connection) -> dict:
             "modifiedListed": row["created"] is not None and row["modified"] is not None and row["modified"] > row["created"],
             "importExcluded": row["created"] in import_days,
             "batchEdit": batch,
+            **(row.get("fields") or {}),
         })
     alerts, al_counts = _alerts(kept, export_day, pair_index)
     reassignment = _reassignment(kept, leaver_unit)
@@ -586,12 +635,16 @@ def _reassignment(rows, leaver_unit):
 
 
 def attach_progress_csv(full: dict, path: Path) -> dict:
-    """Copy an optional 描述 / Description column onto cases, matched by case key."""
+    """Copy optional Salesforce columns from a CSV onto cases, matched by case key.
+
+    Recognized headers include 描述 / Description / 進展 and the expanded-panel
+    fields (聯絡人, 機種名稱, 終端客戶, and the rest). Missing columns are skipped.
+    """
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         fields = reader.fieldnames or []
-        column = next((name for name in fields if name.strip() in ("描述", "Description", "description")), None)
-        if not column or "客戶" not in fields or "案件名稱" not in fields or "建立日期" not in fields:
+        matched = _match_headers(fields)
+        if not matched or "客戶" not in fields or "案件名稱" not in fields or "建立日期" not in fields:
             return full
         seen = {}
         found = {}
@@ -599,15 +652,16 @@ def attach_progress_csv(full: dict, path: Path) -> dict:
             base = f"{record.get('客戶', '')}|{record.get('案件名稱', '')}|{record.get('建立日期', '')}"
             ordinal = seen.get(base, 0)
             seen[base] = ordinal + 1
-            text = (record.get(column) or "").strip()
-            if not text:
+            values = {field: (record.get(column) or "").strip() for field, column in matched.items()}
+            values = {field: text for field, text in values.items() if text}
+            if not values:
                 continue
             key = hashlib.sha1(f"{base}|{ordinal}".encode()).hexdigest()[:16]
-            found[key] = text
+            found[key] = values
     for case in full.get("cases") or []:
-        text = found.get(case.get("id"))
-        if text:
-            case["progress"] = text
+        values = found.get(case.get("id"))
+        if values:
+            case.update(values)
     return full
 
 

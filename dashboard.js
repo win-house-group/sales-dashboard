@@ -261,14 +261,46 @@ function caseBlock(metric, rows, empty, open) {
   return `<section class="wh-card"><div class="row-between"><h2 class="wh-title">${esc(metric.t)} <span class="en">${esc(metric.en)}</span></h2><span class="count">${ordered.length} 筆</span></div>${body}</section>`;
 }
 
+const DETAIL_LEFT = [
+  ["客戶", (row) => row.customer],
+  ["聯絡人", (row) => row.contact],
+  ["案件名稱", (row) => row.name],
+  ["機種名稱 Model Name", (row) => row.modelName],
+  ["終端客戶 End Customer", (row) => row.endCustomer],
+  ["種類", (row) => row.kind],
+  ["ODM/OEM", (row) => row.odmOem],
+  ["需求特定值", (row) => row.requirement],
+  ["應用產品 Application", (row) => row.application],
+  ["IC品牌/料號", (row) => row.icPart],
+  ["EVT Date", (row) => row.evtDate],
+  ["DVT Date", (row) => row.dvtDate],
+  ["PVT Date", (row) => row.pvtDate],
+  ["MP Date", (row) => row.mpDate],
+];
+const DETAIL_RIGHT = [
+  ["進展", (row) => row.progress, true],
+  ["產品料號備註", (row) => row.partNote],
+  ["階段", (row) => row.stage],
+  ["Close理由", (row) => row.closeReason],
+  ["本案幣別", (row) => row.currency],
+  ["數量單位", (row) => row.qtyUnit],
+  ["月需求 (K set/Month)", (row) => row.monthlyDemand],
+  ["下次追蹤日期提醒", (row) => (row.followDay ? fmtDay(row.followDay) : "")],
+  ["Project Type", (row) => row.projectType],
+  ["Sales", (row) => row.owner],
+  ["主要購買品牌/供應商", (row) => row.mainBrand],
+];
+
 function detail(row) {
-  const history = Array.isArray(row.stageHistory) ? row.stageHistory : [];
-  const progress = String(row.progress || "").trim();
-  const story = !history.length && !progress
-    ? `<p class="muted">尚無進展紀錄</p>`
-    : `${history.length ? `<ol class="timeline">${history.map((item) => `<li><time>${fmtDay(item.date)}</time><span>${esc(item.stage || "—")}</span></li>`).join("")}</ol>` : ""}${progress ? `<p class="progress">${esc(progress)}</p>` : ""}`;
-  const item = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
-  return `<div class="detail-panel"><h3>案件進展 <span class="en">Progress</span></h3>${story}<dl class="detail">${item("建立日期", fmtDay(row.createdDay))}${item("下次追蹤", fmtDay(row.followDay))}${item("客戶等級", row.grade || "未分級")}${item("原擁有者", row.originalOwner || "—")}</dl></div>`;
+  const cell = (spec) => {
+    if (!spec) return `<th></th><td></td>`;
+    const [label, read, wrap] = spec;
+    const text = String(read(row) || "").trim();
+    return `<th>${esc(label)}</th><td class="${wrap ? "wrap" : ""}">${text ? esc(text) : "—"}</td>`;
+  };
+  const n = Math.max(DETAIL_LEFT.length, DETAIL_RIGHT.length);
+  const body = Array.from({ length: n }, (_, i) => `<tr>${cell(DETAIL_LEFT[i])}${cell(DETAIL_RIGHT[i])}</tr>`).join("");
+  return `<div class="detail-panel"><table class="spec">${body}</table></div>`;
 }
 
 function alertBlock(rows, s) {
