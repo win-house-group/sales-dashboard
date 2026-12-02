@@ -257,6 +257,7 @@ def main() -> None:
     parser.add_argument("--sqlite")
     parser.add_argument("--seed")
     parser.add_argument("--out", default="site")
+    parser.add_argument("--csv", help="Optional opportunities CSV. A 描述 or Description column is stored as case progress.")
     parser.add_argument("--rotate", metavar="EMAIL")
     args = parser.parse_args()
     users_path = Path(args.users)
@@ -269,6 +270,9 @@ def main() -> None:
     if bool(args.sqlite) == bool(args.seed):
         raise SystemExit("請指定 --sqlite 每週資料庫，或 --seed 種子目錄，二擇一。")
     full = load_sqlite(Path(args.sqlite)) if args.sqlite else load_seed(Path(args.seed))
+    if args.csv:
+        from compute_cases import attach_progress_csv
+        attach_progress_csv(full, Path(args.csv))
     copy_shell(site)
     write_bundles(full, load_users(users_path), site)
     print(f"wrote {site}")

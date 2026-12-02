@@ -51,8 +51,18 @@ python3 publish.py --rotate person@tdk-winhouse.com.tw
 `weekly_update.py` 寫完 SQLite 之後，在同一台機器：
 
 ```bash
-python3 publish.py --sqlite ./sf.db --users ./users.json --out site
+python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --out site
 ```
+
+`users.json` 和 `salesforce.db` 不要提交。通行碼沿用已經發給每個人的那一組，不要重新產生。
+
+若匯出的 CSV 有 `描述` 或 `Description` 欄，把它帶上，內容會寫進案件的 `progress`（多行文字）。沒有這個欄就略過，不影響其他數字：
+
+```bash
+python3 publish.py --sqlite ./db/salesforce.db --users ./users.json --csv ./opportunities-YYYY-MM-DD.csv --out site
+```
+
+`stageHistory` 由資料庫裡每週快照的階段差異組成（`snapshots` / `cases`，以及 `case_changes` 裡 kind 為 stage 或 closed 的列）。只有一份快照、又沒有描述時，展開案件會顯示「尚無進展紀錄」。
 
 這會：
 

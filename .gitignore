@@ -33,6 +33,13 @@ yarn-error.log*
 # local roster and access codes — never commit
 users.json
 
+# private pipeline inputs — never commit
+/db/
+*.db
+*.sqlite
+*.sqlite3
+salesforce.db
+
 # env files
 .env
 .env.local

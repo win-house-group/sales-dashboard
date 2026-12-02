@@ -179,8 +179,8 @@ function niceMax(v) {
   for (const n of [1, 2, 3, 5, 10]) if (n * p >= q) return 4 * n * p;
   return 40 * p;
 }
-export function layoutLine(vals, labels, hollowLast, hollowFirst, W = 1200, H = 320) {
-  const l = 44, r = 18, t = 30, b = 36;
+export function layoutLine(vals, labels, hollowLast, hollowFirst, W = 1200, H = 360) {
+  const l = 72, r = 20, t = 36, b = 48;
   const n = vals.length;
   let mx = 0;
   vals.forEach((v) => { if (v > mx) mx = v; });
@@ -188,7 +188,7 @@ export function layoutLine(vals, labels, hollowLast, hollowFirst, W = 1200, H = 
   const iw = W - l - r;
   const ih = H - t - b;
   const step = n > 1 ? iw / (n - 1) : iw;
-  const dense = step < 27;
+  const dense = step < 48;
   const pts = vals.map((v, i) => ({
     x: n > 1 ? l + i * step : l + iw / 2,
     y: t + ih - (v / top) * ih,
@@ -201,10 +201,10 @@ export function layoutLine(vals, labels, hollowLast, hollowFirst, W = 1200, H = 
   const ticks = [];
   for (let i = 0; i <= 4; i++) ticks.push({ y: t + ih - (i / 4) * ih, v: (top * i) / 4 });
   const maxChars = labels.reduce((a, s) => (s.length > a ? s.length : a), 1);
-  const every = Math.max(1, Math.ceil((maxChars * 6.2 + 8) / Math.max(step, 1)));
+  const every = Math.max(1, Math.ceil((maxChars * 10 + 12) / Math.max(step, 1)));
   const xl = [];
   for (let i = 0; i < n; i += every) xl.push({ x: pts[i].x, t: labels[i] });
-  return { pts, path: solid, dash, ticks, xl, W, H };
+  return { pts, path: solid, dash, ticks, xl, W, H, l, b };
 }
 
 export function caseIsNew(c, start, end) {
